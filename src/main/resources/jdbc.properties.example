@@ -1,0 +1,5 @@
+# MySQL JDBC 配置 —— 请复制本文件为 jdbc.properties 并填入你自己的密码
+jdbc.driver=com.mysql.cj.jdbc.Driver
+jdbc.url=jdbc:mysql://localhost:3306/milktea?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
+jdbc.username=root
+jdbc.password=你的MySQL密码

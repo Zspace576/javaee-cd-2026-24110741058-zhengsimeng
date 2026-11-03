@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE struts PUBLIC
+    "-//Apache Software Foundation//DTD Struts Configuration 2.5//EN"
+    "http://struts.apache.org/dtds/struts-2.5.dtd">
+
+<struts>
+    <!-- 开发模式：修改配置无需重启，出错页面显示详细堆栈 -->
+    <constant name="struts.devMode" value="true"/>
+
+    <package name="default" extends="struts-default">
+        <!-- ==================== 登录模块 ==================== -->
+        <!-- 登录/注册页面（纯页面跳转，无需 class） -->
+        <action name="loginPage">
+            <result>/login.jsp</result>
+        </action>
+        <action name="registerPage">
+            <result>/register.jsp</result>
+        </action>
+        <action name="login" class="com.example.action.LoginAction" method="login">
+            <result name="success" type="redirectAction">menu</result>
+            <result name="adminIndex" type="redirectAction">
+                <param name="namespace">/admin</param>
+                <param name="actionName">menu</param>
+            </result>
+            <result name="error">/login.jsp</result>
+        </action>
+        <action name="register" class="com.example.action.LoginAction" method="register">
+            <result name="input">/register.jsp</result>
+            <result name="toLogin" type="redirect">loginPage.action</result>
+        </action>
+        <action name="logout" class="com.example.action.LoginAction" method="logout">
+            <result name="success" type="redirect">index.jsp</result>
+        </action>
+
+        <!-- ==================== 菜单模块（顾客端） ==================== -->
+        <action name="menu" class="com.example.action.MenuAction" method="list">
+            <result>/menu.jsp</result>
+        </action>
+
+        <!-- ==================== 点单模块（购物车，需登录：LoginFilter 拦截） ==================== -->
+        <action name="drink_detail" class="com.example.action.CartAction" method="detail">
+            <result>/drink_detail.jsp</result>
+            <result name="error" type="redirectAction">menu</result>
+        </action>
+        <action name="cart_add" class="com.example.action.CartAction" method="add">
+            <result name="success" type="redirectAction">cart</result>
+            <result name="error" type="redirectAction">menu</result>
+        </action>
+        <action name="cart" class="com.example.action.CartAction" method="list">
+            <result>/cart.jsp</result>
+        </action>
+        <action name="cart_remove" class="com.example.action.CartAction" method="remove">
+            <result name="success" type="redirectAction">cart</result>
+        </action>
+        <action name="cart_clear" class="com.example.action.CartAction" method="clear">
+            <result name="success" type="redirectAction">cart</result>
+        </action>
+
+        <!-- ==================== 订单模块（需登录：LoginFilter 拦截） ==================== -->
+        <action name="order_confirm" class="com.example.action.OrderAction" method="confirm">
+            <result>/order_confirm.jsp</result>
+            <result name="error" type="redirectAction">cart</result>
+        </action>
+        <!-- 提交失败（库存/积分不足）forward 回购物车页显示 msg -->
+        <action name="order_submit" class="com.example.action.OrderAction" method="submit">
+            <result name="success">/order_success.jsp</result>
+            <result name="error">/cart.jsp</result>
+        </action>
+        <action name="my_orders" class="com.example.action.OrderAction" method="myOrders">
+            <result>/my_orders.jsp</result>
+        </action>
+        <action name="order_detail" class="com.example.action.OrderAction" method="detail">
+            <result>/order_detail.jsp</result>
+        </action>
+        <action name="my_points" class="com.example.action.OrderAction" method="myPoints">
+            <result>/my_points.jsp</result>
+        </action>
+    </package>
+
+    <!-- ==================== 管理端（/admin 命名空间，LoginFilter 校验管理员角色） ==================== -->
+    <package name="admin" namespace="/admin" extends="struts-default">
+        <action name="menu" class="com.example.action.MenuAction" method="adminList">
+            <result>/admin/menu.jsp</result>
+        </action>
+        <action name="drink_add" class="com.example.action.MenuAction" method="add">
+            <result name="success" type="redirectAction">menu</result>
+            <result name="error">/admin/menu.jsp</result>
+        </action>
+        <action name="drink_editPage" class="com.example.action.MenuAction" method="toEdit">
+            <result>/admin/drink_edit.jsp</result>
+            <result name="error" type="redirectAction">menu</result>
+        </action>
+        <action name="drink_update" class="com.example.action.MenuAction" method="update">
+            <result name="success" type="redirectAction">menu</result>
+            <result name="error" type="redirectAction">menu</result>
+        </action>
+        <action name="drink_toggle" class="com.example.action.MenuAction" method="toggleStatus">
+            <result name="success" type="redirectAction">menu</result>
+        </action>
+        <action name="category_add" class="com.example.action.MenuAction" method="addCategory">
+            <result name="success" type="redirectAction">menu</result>
+        </action>
+
+        <!-- ==================== 管理端：订单处理 ==================== -->
+        <action name="orders" class="com.example.action.AdminAction" method="orders">
+            <result>/admin/orders.jsp</result>
+        </action>
+        <action name="order_next" class="com.example.action.AdminAction" method="orderNext">
+            <result name="success" type="redirectAction">orders</result>
+        </action>
+
+        <!-- ==================== 管理端：库存管理 ==================== -->
+        <action name="stock" class="com.example.action.AdminAction" method="stock">
+            <result>/admin/stock.jsp</result>
+        </action>
+        <action name="stock_update" class="com.example.action.AdminAction" method="stockUpdate">
+            <result name="success" type="redirectAction">stock</result>
+        </action>
+
+        <!-- ==================== 管理端：会员管理 ==================== -->
+        <action name="members" class="com.example.action.AdminAction" method="members">
+            <result>/admin/members.jsp</result>
+        </action>
+        <action name="member_toggle" class="com.example.action.AdminAction" method="memberToggle">
+            <result name="success" type="redirectAction">members</result>
+        </action>
+
+        <!-- ==================== 管理端：操作日志 ==================== -->
+        <action name="logs" class="com.example.action.LogAction" method="view">
+            <result>/admin/logs.jsp</result>
+        </action>
+    </package>
+</struts>
