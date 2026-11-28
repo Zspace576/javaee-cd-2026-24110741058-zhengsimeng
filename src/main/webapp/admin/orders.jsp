@@ -30,6 +30,8 @@
         .btn-done { background: #27ae60; }
         .none { color: #ccc; }
         .empty { text-align: center; color: #999; padding: 30px; }
+        .msg { background: #fdf2f2; color: #e74c3c; padding: 10px 14px; border-radius: 6px;
+               margin-bottom: 14px; font-size: 13px; }
     </style>
 </head>
 <body>
@@ -37,15 +39,17 @@
     <div class="logo">管理端</div>
     <div>
         <a href="menu.action">饮品管理</a>
+        <a href="groupDeals.action">团购管理</a>
         <a href="orders.action" class="active">订单处理</a>
         <a href="stock.action">库存管理</a>
         <a href="members.action">会员管理</a>
-        <a href="/Struts2Demo2/index.jsp">回前台</a>
+        <a href="${pageContext.request.contextPath}/index.jsp">回前台</a>
     </div>
 </nav>
 
 <div class="wrap">
     <div class="panel">
+        <c:if test="${not empty msg}"><div class="msg">${msg}</div></c:if>
         <h3>全部订单（共 ${orders.size()} 单）</h3>
         <c:if test="${empty orders}">
             <div class="empty">暂无订单</div>

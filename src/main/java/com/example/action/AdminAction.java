@@ -18,6 +18,7 @@ public class AdminAction extends ActionSupport {
 
     private Integer id;
     private Integer stock;
+    private String msg;
     private List<Order> orders;
     private List<Drink> drinks;
     private List<Member> members;
@@ -31,11 +32,22 @@ public class AdminAction extends ActionSupport {
 
     public String orderNext() {
         Order o = orderDao.findById(id);
-        if (o != null) {
-            String before = o.getStatus();
-            String after = "PAID".equals(before) ? "MAKING" : "MAKING".equals(before) ? "DONE" : before;
-            orderDao.updateStatus(id, after);
-            if (!before.equals(after)) log("订单", "状态流转", "#" + id, before + "->" + after);
+        if (o == null) {
+            msg = "订单不存在";
+            return SUCCESS;
+        }
+        String before = o.getStatus();
+        String after = "PAID".equals(before) ? "MAKING" : "MAKING".equals(before) ? "DONE" : before;
+        if (after.equals(before)) {
+            msg = "订单已完成，不能再次流转";
+            return SUCCESS;
+        }
+        // 带“当前状态”条件更新：并发下只有第一个操作生效，避免状态跳变
+        int rows = orderDao.updateStatus(id, before, after);
+        if (rows == 1) {
+            log("订单", "状态流转", "#" + id, before + "->" + after);
+        } else {
+            msg = "订单状态已被其他管理员修改，请刷新后重试";
         }
         return SUCCESS;
     }
@@ -84,6 +96,8 @@ public class AdminAction extends ActionSupport {
     public void setId(Integer id) { this.id = id; }
     public Integer getStock() { return stock; }
     public void setStock(Integer stock) { this.stock = stock; }
+    public String getMsg() { return msg; }
+    public void setMsg(String msg) { this.msg = msg; }
     public List<Order> getOrders() { return orders; }
     public List<Drink> getDrinks() { return drinks; }
     public List<Member> getMembers() { return members; }

@@ -240,17 +240,23 @@ public class OrderDao {
         }
     }
 
-    /** 管理端：更新订单状态（PAID -> MAKING -> DONE） */
-    public void updateStatus(int id, String status) {
-        String sql = "UPDATE t_order SET status = ? WHERE id = ?";
+    /**
+     * 管理端：按“期望的当前状态”更新订单状态（PAID -> MAKING -> DONE）
+     * 用 WHERE status = ? 做乐观校验，避免两个管理员并发操作导致状态跳变
+     *
+     * @return 受影响行数：1 成功，0 表示状态已被他人修改
+     */
+    public int updateStatus(int id, String expectedStatus, String newStatus) {
+        String sql = "UPDATE t_order SET status = ? WHERE id = ? AND status = ?";
         Connection conn = null;
         PreparedStatement ps = null;
         try {
             conn = DBUtil.getConnection();
             ps = conn.prepareStatement(sql);
-            ps.setString(1, status);
+            ps.setString(1, newStatus);
             ps.setInt(2, id);
-            ps.executeUpdate();
+            ps.setString(3, expectedStatus);
+            return ps.executeUpdate();
         } catch (SQLException e) {
             throw new RuntimeException("更新订单状态失败", e);
         } finally {

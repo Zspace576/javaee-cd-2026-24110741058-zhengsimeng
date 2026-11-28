@@ -114,9 +114,15 @@ public class OrderAction extends ActionSupport {
         return SUCCESS;
     }
 
-    /** 订单详情 */
+    /** 订单详情（只能查看自己的订单，防止改 orderId 越权） */
     public String detail() {
-        order = orderDao.findById(orderId);
+        Map<String, Object> session = ActionContext.getContext().getSession();
+        Member member = (Member) session.get("member");
+        order = orderId == null ? null : orderDao.findById(orderId);
+        if (order == null || member == null || order.getMemberId() != member.getId()) {
+            msg = "订单不存在或无权查看";
+            return ERROR;
+        }
         items = orderDao.findItems(orderId);
         return SUCCESS;
     }
