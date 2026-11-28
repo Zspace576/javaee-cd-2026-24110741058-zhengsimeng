@@ -1,0 +1,8 @@
+target/
+.idea/
+*.iml
+*.class
+*.log
+.tomcat-base/
+.git.bak/
+src/main/resources/jdbc.properties

@@ -22,16 +22,26 @@ public class DBUtil {
     static {
         try (InputStream in = DBUtil.class.getClassLoader()
                 .getResourceAsStream("jdbc.properties")) {
+            if (in == null) {
+                throw new IllegalStateException("classpath 下未找到 jdbc.properties");
+            }
             Properties prop = new Properties();
             prop.load(in);
-            driver   = prop.getProperty("jdbc.driver");
-            url      = prop.getProperty("jdbc.url");
-            username = prop.getProperty("jdbc.username");
-            password = prop.getProperty("jdbc.password");
+            // 优先使用环境变量，便于部署时注入数据库账号密码，避免明文配置进入代码仓库
+            driver   = env("MILKTEA_JDBC_DRIVER", prop.getProperty("jdbc.driver"));
+            url      = env("MILKTEA_JDBC_URL", prop.getProperty("jdbc.url"));
+            username = env("MILKTEA_JDBC_USERNAME", prop.getProperty("jdbc.username"));
+            password = env("MILKTEA_JDBC_PASSWORD", prop.getProperty("jdbc.password"));
             Class.forName(driver);
         } catch (Exception e) {
             throw new RuntimeException("加载数据库配置失败", e);
         }
+    }
+
+    /** 读取环境变量，为空时回退到配置文件的值 */
+    private static String env(String key, String defaultValue) {
+        String value = System.getenv(key);
+        return (value == null || value.trim().isEmpty()) ? defaultValue : value.trim();
     }
 
     /** 获取数据库连接 */
