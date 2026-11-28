@@ -37,11 +37,12 @@
     <div class="logo">管理端</div>
     <div>
         <a href="menu.action">饮品管理</a>
+        <a href="groupDeals.action">团购管理</a>
         <a href="orders.action">订单处理</a>
         <a href="stock.action">库存管理</a>
         <a href="members.action">会员管理</a>
         <a href="logs.action" class="active">操作日志</a>
-        <a href="/Struts2Demo2/index.jsp">回前台</a>
+        <a href="${pageContext.request.contextPath}/index.jsp">回前台</a>
     </div>
 </nav>
 

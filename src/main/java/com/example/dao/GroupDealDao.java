@@ -7,6 +7,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -45,6 +46,33 @@ public class GroupDealDao {
             throw new RuntimeException("查询团购失败", e);
         } finally {
             DBUtil.close(conn, ps, rs);
+        }
+    }
+
+    /** 管理端：新增团购活动，返回自增主键；失败返回 -1 */
+    public int insert(GroupDeal g) {
+        String sql = "INSERT INTO t_group_deal(name, drink_id, cup_type, original_qty, group_price, "
+                + "save_amount, stock, status, image) VALUES(?, ?, ?, ?, ?, ?, ?, 1, ?)";
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = DBUtil.getConnection();
+            ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
+            ps.setString(1, g.getName());
+            ps.setInt(2, g.getDrinkId());
+            ps.setString(3, g.getCupType());
+            ps.setInt(4, g.getOriginalQty());
+            ps.setDouble(5, g.getGroupPrice());
+            ps.setDouble(6, g.getSaveAmount());
+            ps.setInt(7, g.getStock());
+            ps.setString(8, g.getImage());
+            ps.executeUpdate();
+            ResultSet rs = ps.getGeneratedKeys();
+            return rs.next() ? rs.getInt(1) : -1;
+        } catch (SQLException e) {
+            throw new RuntimeException("新增团购失败", e);
+        } finally {
+            DBUtil.close(conn, ps);
         }
     }
 

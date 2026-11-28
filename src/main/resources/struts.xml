@@ -71,6 +71,7 @@
         </action>
         <action name="order_detail" class="com.example.action.OrderAction" method="detail">
             <result>/order_detail.jsp</result>
+            <result name="error" type="redirectAction">my_orders</result>
         </action>
         <action name="my_points" class="com.example.action.OrderAction" method="myPoints">
             <result>/my_points.jsp</result>
@@ -107,6 +108,15 @@
         </action>
         <action name="order_next" class="com.example.action.AdminAction" method="orderNext">
             <result name="success" type="redirectAction">orders</result>
+        </action>
+
+        <!-- ==================== 管理端：团购活动管理 ==================== -->
+        <action name="groupDeals" class="com.example.action.GroupDealAction" method="adminList">
+            <result>/admin/group_deals.jsp</result>
+        </action>
+        <action name="group_deal_add" class="com.example.action.GroupDealAction" method="add">
+            <result name="success" type="redirectAction">groupDeals</result>
+            <result name="error">/admin/group_deals.jsp</result>
         </action>
 
         <!-- ==================== 管理端：库存管理 ==================== -->
