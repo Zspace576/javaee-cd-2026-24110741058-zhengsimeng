@@ -1,0 +1,34 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: milktea-db
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123456}
+      MYSQL_DATABASE: milktea
+      TZ: Asia/Shanghai
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - milktea-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-root123456}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build: .
+    container_name: milktea-app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MILKTEA_JDBC_URL: jdbc:mysql://db:3306/milktea?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
+      MILKTEA_JDBC_USERNAME: root
+      MILKTEA_JDBC_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123456}
+      CATALINA_OPTS: -Dfile.encoding=UTF-8
+    ports:
+      - "${APP_PORT:-8090}:8080"
+
+volumes:
+  milktea-mysql-data:
