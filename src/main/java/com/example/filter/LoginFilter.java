@@ -63,7 +63,8 @@ public class LoginFilter implements Filter {
                 || path.startsWith("/register")
                 || path.startsWith("/menu")
                 || path.startsWith("/drink")
-                || path.startsWith("/img");
+                || path.startsWith("/img")
+                || path.startsWith("/health");
     }
 
     @Override
