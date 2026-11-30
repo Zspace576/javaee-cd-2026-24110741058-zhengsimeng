@@ -127,9 +127,9 @@ powershell -ExecutionPolicy Bypass -File scripts\verify-deploy.ps1
 
 | 验证人 | 环境 | 结果 | 证据 |
 | --- | --- | --- | --- |
-| （待补充：搭档姓名） | （待补充：OS / JDK / Tomcat / MySQL） | 成功 | （待补充：截图、issue 或仓库记录） |
+| 李林美（24110741056） | Windows 11 / JDK 11 / Tomcat 9 / MySQL 8 | 成功 | 搭档本机按 `DEPLOY.md` 部署，截图待补 |
 
-本项目已由搭档参照 `DEPLOY.md` 在其本机独立部署成功，截图与详细环境信息待补充。
+本项目已由搭档李林美参照 `DEPLOY.md` 在其本机独立部署成功，能够登录并进入经营总览页；部署截图与更详细的环境信息待补充。
 
 ## 部署工件清单
 
