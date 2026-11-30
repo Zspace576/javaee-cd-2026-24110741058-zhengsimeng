@@ -191,9 +191,20 @@ http://localhost:8090/Struts2Demo2/
 
 ```bat
 curl -I http://localhost:8090/Struts2Demo2/
+curl http://localhost:8090/Struts2Demo2/health
 ```
 
-预期返回 `HTTP/1.1 200`。
+预期首页返回 `HTTP/1.1 200`，健康检查返回：
+
+```json
+{"status":"UP","app":"milktea-shop","db":true,"error":"","time":"..."}
+```
+
+数据库不可用时 `/health` 返回 HTTP 503 且 `status=DOWN`。也可以直接运行验证脚本：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\verify-deploy.ps1
+```
 
 ## 9. 公网访问（可选，Cloudflare 临时隧道）
 
@@ -233,6 +244,10 @@ https://xxxx-xxxx-xxxx.trycloudflare.com/Struts2Demo2/
 | 中文乱码 | 启动未指定 UTF-8 | 设置 `CATALINA_OPTS=-Dfile.encoding=UTF-8` |
 | 公网访问 502 | Tomcat 未启动或端口不对 | 先确认 `http://localhost:8090/Struts2Demo2/` 可访问 |
 | 访问购物车被跳回登录页 | 未登录 | 先登录，购物车/订单/管理端均需登录 |
+| `/health` 返回 404 | 健康检查被 Struts 过滤器拦截 | 确认 `struts.xml` 中已配置 `health` Action，且 `LoginFilter` 放行了 `/health` |
+| `/health` 返回 503 | 数据库连不上 | 检查 MySQL 是否启动、`MILKTEA_JDBC_*` 是否正确 |
+| WAR 放入 webapps 后仍 404 | WAR 未解压或上下文路径写错 | 查看日志中的 `deployWAR`，访问时带 `/Struts2Demo2` |
+| 页面显示 Struts 堆栈 | 开发模式未关闭 | 确认 `struts.devMode=false` |
 
 ## 11. 关键业务规则（部署后可按此验收）
 
@@ -241,3 +256,41 @@ https://xxxx-xxxx-xxxx.trycloudflare.com/Struts2Demo2/
 3. **订单状态单向流转**：`PAID → MAKING → DONE`，更新时带 `WHERE status = ?` 条件，完成后不可回退。
 4. **订单归属校验**：`order_detail` 只允许查看自己的订单，修改 `orderId` 越权会被拦截。
 5. **团购价校验**：新增团购时，团购价必须低于原价合计，至少 2 杯，立省金额由服务端计算。
+
+## 12. Docker 部署（可选）
+
+适用场景：希望一条命令同时启动 MySQL 与应用，且不希望本机安装 JDK/Maven/Tomcat。
+
+前提：安装 Docker Desktop（含 Compose 插件）。
+
+```bash
+copy .env.example .env
+docker compose up -d --build
+```
+
+说明：
+
+- 应用镜像基于 `tomcat:9.0-jdk11-temurin`，保持 `javax.*` 兼容，**不能改成 tomcat:10**。
+- MySQL 首次启动会自动执行 `sql/init.sql` 完成建库与测试数据导入。
+- 应用通过 `MILKTEA_JDBC_*` 环境变量连接 `db` 服务，端口默认映射为宿主机 8090。
+- 验证：`curl http://localhost:8090/Struts2Demo2/health`，或运行 `scripts/verify-deploy.ps1`。
+
+```bash
+docker compose logs -f app
+docker compose down
+```
+
+> 当前开发机未安装 Docker，本节命令未在本机执行，Docker 工件作为备选部署方式提供；已验证的部署路径为第 7、8 节的独立 Tomcat 9。
+
+## 13. 部署工件清单
+
+| 工件 | 仓库路径 |
+| --- | --- |
+| Dockerfile（Maven 构建 + Tomcat 9 运行） | `Dockerfile` |
+| Compose 编排（MySQL 8 + 应用） | `docker-compose.yml` |
+| 环境变量模板 | `.env.example` |
+| 部署文档 | `DEPLOY.md` |
+| 数据库初始化脚本 | `sql/init.sql` |
+| 数据库配置模板 | `src/main/resources/jdbc.properties.example` |
+| 部署验证脚本 | `scripts/verify-deploy.ps1` |
+| 部署加固记录 | `docs/HARDENING.md` |
