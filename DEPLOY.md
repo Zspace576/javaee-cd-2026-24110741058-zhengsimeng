@@ -40,7 +40,7 @@ Struts2Demo2/
 ├─ pom.xml                     Maven 配置（packaging=war，finalName=Struts2Demo2）
 ├─ sql/init.sql                建库建表 + 测试数据（会 DROP 已有 milktea 库）
 ├─ src/main/java/com/example/  action / dao / entity / filter / util
-├─ src/main/resources/         struts.xml、jdbc.properties（不入库）
+├─ src/main/resources/         struts.xml、log4j2.xml、jdbc.properties.example（真实配置走环境变量/.env）
 ├─ src/main/webapp/            JSP 页面与静态资源
 └─ DEPLOY.md
 ```
@@ -59,13 +59,16 @@ mysql -uroot -p < sql/init.sql
 SOURCE D:/javaEE/Struts2Demo2/sql/init.sql;
 ```
 
-初始化完成后自带测试账号（密码均为 `123456`）：
+初始化完成后自带测试账号（密码均为 `123456`，PBKDF2-SHA256 加盐哈希存储）：
 
 | 账号 | 角色 | 说明 |
 | --- | --- | --- |
 | `admin` | 管理员 | 登录后进入管理端 |
 | `13800138000` | 会员 | 小明，200 积分 |
 | `13900139000` | 会员 | 小红，50 积分 |
+
+已有旧库（密码仍是 MD5）执行 `sql/migrate_password_pbkdf2.sql` 即可原地迁移；
+不执行也能登录，服务端会在登录成功后自动把 MD5 升级为 PBKDF2 哈希。
 
 验证：
 
@@ -77,22 +80,22 @@ mysql -uroot -p -D milktea -e "select count(*) from t_drink;"
 
 ## 5. 数据库连接配置
 
-复制示例文件并填写自己的密码（`jdbc.properties` 已被 `.gitignore` 排除，不会进仓库）：
+把 `.env.example` 复制为 `.env` 并填写自己的密码。`.env` 已被 `.gitignore` 排除，
+Tomcat 部署时放在 `CATALINA_BASE` 目录，本地直接运行时放在项目根目录：
 
 ```bat
-copy src\main\resources\jdbc.properties.example src\main\resources\jdbc.properties
+copy .env.example .env
 ```
 
-编辑 `jdbc.properties`：
+`.env` 内容示例：
 
 ```properties
-jdbc.driver=com.mysql.cj.jdbc.Driver
-jdbc.url=jdbc:mysql://localhost:3306/milktea?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
-jdbc.username=root
-jdbc.password=你的MySQL密码
+MILKTEA_JDBC_URL=jdbc:mysql://localhost:3306/milktea?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
+MILKTEA_JDBC_USERNAME=root
+MILKTEA_JDBC_PASSWORD=你的MySQL密码
 ```
 
-也可以在启动 Tomcat 前用环境变量覆盖（推荐部署时使用，避免明文密码）：
+也可以在启动 Tomcat 前用环境变量覆盖（优先级最高）：
 
 ```bat
 set MILKTEA_JDBC_URL=jdbc:mysql://localhost:3306/milktea?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
@@ -100,7 +103,7 @@ set MILKTEA_JDBC_USERNAME=root
 set MILKTEA_JDBC_PASSWORD=你的MySQL密码
 ```
 
-优先级：环境变量 > `jdbc.properties`。
+优先级：环境变量 > `.env` > 可选的 `jdbc.properties`（仅本机临时覆盖，不入库）。
 
 ## 6. 构建 WAR
 
@@ -238,8 +241,8 @@ https://xxxx-xxxx-xxxx.trycloudflare.com/Struts2Demo2/
 | --- | --- | --- |
 | 404 请求的资源不可用 | 漏写上下文路径 | 使用 `/Struts2Demo2/...`，不要直接访问 `/menu.action` |
 | 启动报 `ClassNotFoundException: javax.servlet.*` | 用了 Tomcat 10+ / Jakarta | 换回 Tomcat 9，依赖保持 `javax.servlet-api 4.0.1` |
-| 登录报“手机号或密码错误” | 数据库未初始化或密码不是 MD5 | 重新执行 `sql/init.sql` |
-| 页面 500，日志提示 `Access denied for user` | `jdbc.properties` 密码错误 | 修改密码或用 `MILKTEA_JDBC_PASSWORD` 覆盖 |
+| 登录报“手机号或密码错误” | 数据库未初始化或旧库密码哈希未迁移 | 重新执行 `sql/init.sql`，或执行 `sql/migrate_password_pbkdf2.sql` |
+| 页面 500，日志提示 `Access denied for user` | 数据库连接密码错误 | 修改 `.env` 或 `MILKTEA_JDBC_PASSWORD` |
 | 启动报端口被占用 | 8080/8005 已被其他 Tomcat 使用 | 修改 `server.xml` 的 Connector/Server 端口 |
 | 中文乱码 | 启动未指定 UTF-8 | 设置 `CATALINA_OPTS=-Dfile.encoding=UTF-8` |
 | 公网访问 502 | Tomcat 未启动或端口不对 | 先确认 `http://localhost:8090/Struts2Demo2/` 可访问 |
@@ -256,6 +259,7 @@ https://xxxx-xxxx-xxxx.trycloudflare.com/Struts2Demo2/
 3. **订单状态单向流转**：`PAID → MAKING → DONE`，更新时带 `WHERE status = ?` 条件，完成后不可回退。
 4. **订单归属校验**：`order_detail` 只允许查看自己的订单，修改 `orderId` 越权会被拦截。
 5. **团购价校验**：新增团购时，团购价必须低于原价合计，至少 2 杯，立省金额由服务端计算。
+6. **团购购买闭环**：菜单“限时团购”进入 `drink_detail.action?id=<饮品>&dealId=<团购>`，购物车按券计价；下单事务内先按券数扣 `t_group_deal.stock`，再按杯数扣 `t_drink.stock`，任一不足返回 `FAIL_DEAL`/`FAIL_STOCK` 并整单回滚；订单明细写入 `deal_id` 标记团购来源。
 
 ## 12. Docker 部署（可选）
 
