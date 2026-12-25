@@ -8,7 +8,7 @@ USE milktea;
 CREATE TABLE t_member (
     id          INT PRIMARY KEY AUTO_INCREMENT COMMENT '会员ID',
     phone       VARCHAR(20)  NOT NULL UNIQUE   COMMENT '手机号（登录账号）',
-    password    VARCHAR(32)  NOT NULL          COMMENT '密码（MD5）',
+    password    VARCHAR(255) NOT NULL          COMMENT '密码（PBKDF2-SHA256 加盐哈希）',
     nickname    VARCHAR(50)                    COMMENT '昵称',
     points      INT DEFAULT 0                  COMMENT '积分余额',
     role        VARCHAR(10) DEFAULT 'member'   COMMENT '角色：member会员 / admin管理员',
@@ -62,9 +62,11 @@ CREATE TABLE t_order_item (
     id       INT PRIMARY KEY AUTO_INCREMENT COMMENT '明细ID',
     order_id INT NOT NULL                   COMMENT '所属订单',
     drink_id INT NOT NULL                   COMMENT '饮品',
-    spec     VARCHAR(100)                   COMMENT '规格（杯型/甜度/冰量）',
-    quantity INT NOT NULL DEFAULT 1         COMMENT '数量',
+    spec     VARCHAR(100)                   COMMENT '规格（杯型/甜度/冰量；团购项为团购信息）',
+    quantity INT NOT NULL DEFAULT 1         COMMENT '数量（杯数）',
     subtotal DECIMAL(8,2) NOT NULL          COMMENT '小计金额',
+    deal_id  INT                            COMMENT '团购活动ID，为空表示普通点单',
+    KEY idx_order_item_deal (deal_id),
     FOREIGN KEY (order_id) REFERENCES t_order(id),
     FOREIGN KEY (drink_id) REFERENCES t_drink(id)
 ) COMMENT '订单明细表';
@@ -87,11 +89,11 @@ CREATE TABLE t_points_log (
 -- 测试数据
 -- =====================================================
 
--- 会员（密码均为 123456，MD5 存储）
+-- 会员（密码均为 123456，PBKDF2-SHA256 加盐哈希存储）
 INSERT INTO t_member (phone, password, nickname, points, role) VALUES
-('admin',       MD5('123456'), '管理员',   0, 'admin'),
-('13800138000', MD5('123456'), '小明',   200, 'member'),
-('13900139000', MD5('123456'), '小红',    50, 'member');
+('admin',       'pbkdf2_sha256$120000$NIwQzJ3ZlXWnYZgVP38PUQ==$RSh7q/OJjHUpDLyHFwZ6XHpt1PrP7FqVFWXq28ji480=', '管理员',   0, 'admin'),
+('13800138000', 'pbkdf2_sha256$120000$eH4hj07LWxThpCY0Lgjq6A==$x2zePHCxIx/R37MirzpAOTzgPguGxCKZFj5cQnehlaM=', '小明',   200, 'member'),
+('13900139000', 'pbkdf2_sha256$120000$zUcTfjnRj428VGbnKYErdg==$OpaFdO0bKgr7ZCjIawc8pD3e4S328bfua6H0yPEt0LA=', '小红',    50, 'member');
 
 -- 饮品分类（4 类）
 INSERT INTO t_category (name, sort) VALUES
@@ -162,6 +164,13 @@ CREATE TABLE t_group_deal (
 -- 团购测试数据（4 个热门团购）
 INSERT INTO t_group_deal (name, drink_id, cup_type, original_qty, group_price, save_amount, stock, image) VALUES
 ('黑糖波波奶茶 5 杯团购', 2, 'L', 5, 55.00, 20.00, 50, 'img/brown.jpg'),
-('多肉葡萄 3 杯团购',     6, 'L', 3, 40.00, 14.00, 40, 'img/grape.jpg'),
+('多肉葡萄 3 杯团购',     7, 'L', 3, 40.00, 14.00, 40, 'img/grape.jpg'),
 ('芝士奶盖绿茶 4 杯团购', 9, 'L', 4, 50.00, 14.00, 30, 'img/cheese.jpg'),
 ('生椰拿铁 3 杯团购',     13, 'L', 3, 42.00,  9.00, 60, 'img/latte.jpg');
+
+-- ----------------------------------------------------
+-- 订单明细的团购标记外键（t_group_deal 建表后才能加）
+-- ----------------------------------------------------
+ALTER TABLE t_order_item
+    ADD CONSTRAINT fk_order_item_deal FOREIGN KEY (deal_id)
+    REFERENCES t_group_deal(id) ON DELETE SET NULL;
