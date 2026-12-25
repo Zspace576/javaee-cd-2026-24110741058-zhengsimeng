@@ -6,3 +6,4 @@ target/
 .tomcat-base/
 .git.bak/
 src/main/resources/jdbc.properties
+.env
