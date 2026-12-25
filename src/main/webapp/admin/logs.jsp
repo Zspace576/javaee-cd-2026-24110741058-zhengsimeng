@@ -1,5 +1,6 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 <!DOCTYPE html>
 <html>
 <head>
@@ -67,13 +68,13 @@
                 <tr><th>时间</th><th>操作人</th><th>模块</th><th>动作</th><th>操作对象</th><th>详情</th><th>IP</th></tr>
                 <c:forEach items="${logs}" var="l">
                     <tr>
-                        <td>${l.createTime}</td>
-                        <td>${l.operator}</td>
-                        <td><span class="tag tag-${l.module}">${l.module}</span></td>
-                        <td>${l.action}</td>
-                        <td>${l.target}</td>
-                        <td style="text-align:left;">${l.detail}</td>
-                        <td>${l.ip}</td>
+                        <td><c:out value="${l.createTime}"/></td>
+                        <td><c:out value="${l.operator}"/></td>
+                        <td><span class="tag tag-${fn:escapeXml(l.module)}"><c:out value="${l.module}"/></span></td>
+                        <td><c:out value="${l.action}"/></td>
+                        <td><c:out value="${l.target}"/></td>
+                        <td style="text-align:left;"><c:out value="${l.detail}"/></td>
+                        <td><c:out value="${l.ip}"/></td>
                     </tr>
                 </c:forEach>
             </table>

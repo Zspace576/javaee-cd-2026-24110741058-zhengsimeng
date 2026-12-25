@@ -34,9 +34,9 @@
         <tr><th>饮品</th><th>规格</th><th>数量</th><th>小计</th></tr>
         <c:forEach items="${cart}" var="item">
             <tr>
-                <td>${item.drinkName}</td>
-                <td>${item.spec}</td>
-                <td>x${item.quantity}</td>
+                <td><c:if test="${item.dealId != null}"><span style="display:inline-block;background:#e74c3c;color:#fff;font-size:11px;padding:1px 6px;border-radius:8px;margin-right:4px;">团购</span></c:if><c:out value="${item.drinkName}"/></td>
+                <td><c:out value="${item.spec}"/></td>
+                <td>x${item.quantity} 杯</td>
                 <td style="color:#d2691e">&yen;${item.subtotal}</td>
             </tr>
         </c:forEach>
@@ -59,6 +59,7 @@
     </div>
 
     <form action="order_submit.action" method="post" id="payForm">
+        <input type="hidden" name="_csrf" value="${sessionScope.csrfToken}">
         <input type="hidden" name="usePoints" id="usePointsInput" value="0">
         <button type="submit">模拟支付，提交订单</button>
     </form>

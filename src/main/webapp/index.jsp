@@ -28,7 +28,7 @@
     <div>
         <%-- 已登录：显示昵称与积分；未登录：显示登录/注册 --%>
         <c:if test="${sessionScope.member != null}">
-            <span class="welcome">${sessionScope.member.nickname}（积分：${sessionScope.member.points}）</span>
+            <span class="welcome"><c:out value="${sessionScope.member.nickname}"/>（积分：${sessionScope.member.points}）</span>
             <a href="my_orders.action">我的订单</a>
             <a href="my_points.action">我的积分</a>
             <a href="logout.action">退出</a>

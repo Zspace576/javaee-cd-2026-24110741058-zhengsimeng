@@ -19,17 +19,20 @@
         .total b { color: #d2691e; font-size: 22px; }
         .ops { text-align: right; }
         .btn { display: inline-block; padding: 9px 26px; border-radius: 20px; text-decoration: none;
-               font-size: 14px; margin-left: 8px; }
+               font-size: 14px; margin-left: 8px; border: none; cursor: pointer; font-family: inherit; }
         .btn-pay { background: #d2691e; color: #fff; }
         .btn-light { background: #f0f0f0; color: #666; }
-        .del { color: #e74c3c; text-decoration: none; font-size: 13px; }
+        .del { color: #e74c3c; text-decoration: none; font-size: 13px; border: none;
+               background: none; padding: 0; cursor: pointer; font-family: inherit; }
+        .deal-tag { display: inline-block; background: #e74c3c; color: #fff; font-size: 11px;
+                    padding: 1px 6px; border-radius: 8px; margin-right: 4px; vertical-align: middle; }
         .empty { text-align: center; color: #999; padding: 40px 0; }
     </style>
 </head>
 <body>
 <div class="box">
     <h2>我的购物车</h2>
-    <div class="msg">${msg}</div>
+    <div class="msg"><c:out value="${msg}"/></div>
     <c:if test="${empty cart}">
         <div class="empty">购物车空空如也，快去挑一杯吧~
             <p><a href="menu.action" style="color:#d2691e">去点单 &rarr;</a></p>
@@ -40,17 +43,29 @@
             <tr><th>饮品</th><th>规格</th><th>数量</th><th>小计</th><th>操作</th></tr>
             <c:forEach items="${cart}" var="item" varStatus="st">
                 <tr>
-                    <td>${item.drinkName}</td>
-                    <td>${item.spec}</td>
-                    <td>x${item.quantity}</td>
+                    <td>
+                        <c:if test="${item.dealId != null}"><span class="deal-tag">团购</span></c:if>
+                        <c:out value="${item.drinkName}"/>
+                    </td>
+                    <td><c:out value="${item.spec}"/></td>
+                    <td>x${item.quantity} 杯</td>
                     <td style="color:#d2691e">&yen;${item.subtotal}</td>
-                    <td><a class="del" href="cart_remove.action?index=${st.index}">移除</a></td>
+                    <td>
+                        <form action="cart_remove.action" method="post" style="display:inline">
+                            <input type="hidden" name="_csrf" value="${sessionScope.csrfToken}">
+                            <input type="hidden" name="index" value="${st.index}">
+                            <button type="submit" class="del">移除</button>
+                        </form>
+                    </td>
                 </tr>
             </c:forEach>
         </table>
         <div class="total">合计：<b>&yen;<c:forEach items="${cart}" var="item" varStatus="st"><c:set var="t" value="${t + item.subtotal}"/></c:forEach><c:out value="${t}"/></b></div>
         <div class="ops">
-            <a class="btn btn-light" href="cart_clear.action">清空</a>
+            <form action="cart_clear.action" method="post" style="display:inline">
+                <input type="hidden" name="_csrf" value="${sessionScope.csrfToken}">
+                <button type="submit" class="btn btn-light">清空</button>
+            </form>
             <a class="btn btn-light" href="menu.action">继续点单</a>
             <a class="btn btn-pay" href="order_confirm.action">去结算 &rarr;</a>
         </div>

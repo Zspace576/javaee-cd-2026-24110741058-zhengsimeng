@@ -1,6 +1,7 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 <!DOCTYPE html>
 <html>
 <head>
@@ -48,14 +49,15 @@
 <div class="wrap">
     <div class="panel">
         <h3>新增团购活动</h3>
-        <div class="msg">${msg}</div>
+        <div class="msg"><c:out value="${msg}"/></div>
         <div class="rule">业务规则：团购杯数至少 2 杯；团购价必须低于原价合计（大杯每杯加 3 元），立省金额由服务端自动计算。</div>
         <form action="group_deal_add.action" method="post" class="inline">
+            <input type="hidden" name="_csrf" value="${sessionScope.csrfToken}">
             <input type="text" name="deal.name" placeholder="团购名称，如：珍珠奶茶 3 杯团购" size="30" required>
             <select name="deal.drinkId" required>
                 <option value="">选择饮品</option>
                 <c:forEach items="${drinks}" var="d">
-                    <option value="${d.id}">${d.name}（&yen;${d.price}）</option>
+                    <option value="${d.id}"><c:out value="${d.name}"/>（&yen;${d.price}）</option>
                 </c:forEach>
             </select>
             <select name="deal.cupType">
@@ -83,11 +85,11 @@
                 <c:forEach items="${deals}" var="g">
                     <tr>
                         <td>${g.id}</td>
-                        <td><img src="${pageContext.request.contextPath}/${g.image}" alt="${g.name}"
+                        <td><img src="${pageContext.request.contextPath}/${fn:escapeXml(g.image)}" alt="${fn:escapeXml(g.name)}"
                                  style="width:44px;height:44px;object-fit:cover;border-radius:6px;vertical-align:middle;"></td>
-                        <td>${g.name}</td>
-                        <td>${g.drinkName}</td>
-                        <td>${g.cupType}</td>
+                        <td><c:out value="${g.name}"/></td>
+                        <td><c:out value="${g.drinkName}"/></td>
+                        <td><c:out value="${g.cupType}"/></td>
                         <td>&yen;<fmt:formatNumber value="${g.groupPrice + g.saveAmount}" pattern="#0.00"/></td>
                         <td>&yen;<fmt:formatNumber value="${g.groupPrice}" pattern="#0.00"/></td>
                         <td class="save">&yen;<fmt:formatNumber value="${g.saveAmount}" pattern="#0.00"/></td>

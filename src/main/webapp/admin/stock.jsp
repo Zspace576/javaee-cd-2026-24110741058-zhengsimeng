@@ -56,12 +56,13 @@
             <c:forEach items="${drinks}" var="d">
                 <tr>
                     <td>${d.id}</td>
-                    <td>${d.name}</td>
-                    <td>${d.categoryName}</td>
+                    <td><c:out value="${d.name}"/></td>
+                    <td><c:out value="${d.categoryName}"/></td>
                     <td>&yen;${d.price}</td>
                     <td class="${d.stock <= 10 ? 'low' : 'ok'}">${d.stock} 杯${d.stock <= 10 ? '（紧张）' : ''}</td>
                     <td>
                         <form action="stock_update.action" method="post" style="display:inline">
+                            <input type="hidden" name="_csrf" value="${sessionScope.csrfToken}">
                             <input type="hidden" name="id" value="${d.id}">
                             <input type="number" name="stock" min="0" value="${d.stock}">
                             <button type="submit">保存</button>

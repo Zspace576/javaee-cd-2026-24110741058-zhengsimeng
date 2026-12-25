@@ -24,16 +24,16 @@
 <body>
 <div class="box">
     <h2>订单 #${order.id}</h2>
-    <div class="status">${order.createTime} &nbsp; 状态：
+    <div class="status"><c:out value="${order.createTime}"/> &nbsp; 状态：
         ${order.status == 'PAID' ? '已支付' : (order.status == 'MAKING' ? '制作中' : '已完成')}
     </div>
     <table>
         <tr><th>饮品</th><th>规格</th><th>数量</th><th>小计</th></tr>
         <c:forEach items="${items}" var="item">
             <tr>
-                <td>${item.drinkName}</td>
-                <td>${item.spec}</td>
-                <td>x${item.quantity}</td>
+                <td><c:if test="${item.dealId != null}"><span style="display:inline-block;background:#e74c3c;color:#fff;font-size:11px;padding:1px 6px;border-radius:8px;margin-right:4px;">团购</span></c:if><c:out value="${item.drinkName}"/></td>
+                <td><c:out value="${item.spec}"/></td>
+                <td>x${item.quantity} 杯</td>
                 <td>&yen;${item.subtotal}</td>
             </tr>
         </c:forEach>

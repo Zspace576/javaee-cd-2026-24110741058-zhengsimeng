@@ -1,4 +1,6 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 <!DOCTYPE html>
 <html>
 <head>
@@ -22,10 +24,11 @@
 <body>
 <div class="box">
     <h2>注册会员</h2>
-    <div class="msg">${msg}</div>
+    <div class="msg"><c:out value="${msg}"/></div>
     <form action="register.action" method="post">
-        <input type="text" name="phone" placeholder="手机号（11位）" value="${phone}" required>
-        <input type="text" name="nickname" placeholder="昵称（可不填）" value="${nickname}">
+        <input type="hidden" name="_csrf" value="${sessionScope.csrfToken}">
+        <input type="text" name="phone" placeholder="手机号（11位）" value="${fn:escapeXml(phone)}" required>
+        <input type="text" name="nickname" placeholder="昵称（可不填）" value="${fn:escapeXml(nickname)}">
         <input type="password" name="password" placeholder="密码（至少6位）" required>
         <button type="submit">注 册</button>
     </form>

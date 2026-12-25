@@ -1,6 +1,7 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 <!DOCTYPE html>
 <html>
 <head>
@@ -57,7 +58,7 @@
     <div class="logo">奶茶店点单系统</div>
     <div>
         <c:if test="${sessionScope.member != null}">
-            <span style="color:#b5651d">${sessionScope.member.nickname}（积分：${sessionScope.member.points}）</span>
+            <span style="color:#b5651d"><c:out value="${sessionScope.member.nickname}"/>（积分：${sessionScope.member.points}）</span>
             <a href="my_orders.action">我的订单</a>
             <a href="my_points.action">我的积分</a>
             <a href="logout.action">退出</a>
@@ -74,7 +75,7 @@
 <div class="tabs">
     <a href="menu.action" class="${categoryId == null ? 'active' : ''}">全部</a>
     <c:forEach items="${categories}" var="c">
-        <a href="menu.action?categoryId=${c.id}" class="${categoryId == c.id ? 'active' : ''}">${c.name}</a>
+        <a href="menu.action?categoryId=${c.id}" class="${categoryId == c.id ? 'active' : ''}"><c:out value="${c.name}"/></a>
     </c:forEach>
 </div>
 
@@ -85,10 +86,10 @@
 <div class="grid">
     <c:forEach items="${drinks}" var="d">
         <div class="card">
-            <img class="pic" src="${pageContext.request.contextPath}/${d.image}" alt="${d.name}">
+            <img class="pic" src="${pageContext.request.contextPath}/${fn:escapeXml(d.image)}" alt="${fn:escapeXml(d.name)}">
             <div class="info">
-                <div class="name">${d.name}</div>
-                <span class="cat">${d.categoryName}</span>
+                <div class="name"><c:out value="${d.name}"/></div>
+                <span class="cat"><c:out value="${d.categoryName}"/></span>
                 <div class="price">
                     <c:if test="${d.onSale}"><span class="origin">&yen;${d.price}</span></c:if>
                     &yen;${d.actualPrice}
@@ -108,9 +109,9 @@
     <div class="deal-grid">
         <c:forEach items="${groupDeals}" var="g">
             <a class="deal" href="drink_detail.action?id=${g.drinkId}&dealId=${g.id}">
-                <img src="${pageContext.request.contextPath}/${g.image}" alt="${g.name}">
+                <img src="${pageContext.request.contextPath}/${fn:escapeXml(g.image)}" alt="${fn:escapeXml(g.name)}">
                 <div class="dinfo">
-                    <div class="dname">${g.name}</div>
+                    <div class="dname"><c:out value="${g.name}"/></div>
                     <div class="dprice">
                         &yen;${g.groupPrice}
                         <small>原价&yen;${g.groupPrice + g.saveAmount}</small>

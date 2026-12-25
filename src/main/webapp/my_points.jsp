@@ -46,11 +46,11 @@
             <tr><th>时间</th><th>关联订单</th><th>变动</th><th>余额</th><th>备注</th></tr>
             <c:forEach items="${logs}" var="log">
                 <tr>
-                    <td>${log.createTime}</td>
+                    <td><c:out value="${log.createTime}"/></td>
                     <td>${log.orderId != null ? '#' : ''}${log.orderId == null ? '-' : log.orderId}</td>
                     <td class="${log.change > 0 ? 'plus' : 'minus'}">${log.change > 0 ? '+' : ''}${log.change}</td>
                     <td>${log.balance}</td>
-                    <td>${log.remark}</td>
+                    <td><c:out value="${log.remark}"/></td>
                 </tr>
             </c:forEach>
         </table>

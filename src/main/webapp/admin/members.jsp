@@ -24,7 +24,7 @@
         .tag-ok { background: #eafaf1; color: #27ae60; }
         .tag-ban { background: #fdeaea; color: #e74c3c; }
         .btn { display: inline-block; padding: 4px 14px; border-radius: 4px; text-decoration: none;
-               font-size: 13px; color: #fff; }
+               font-size: 13px; color: #fff; border: none; cursor: pointer; font-family: inherit; }
         .btn-ban { background: #e74c3c; }
         .btn-ok { background: #27ae60; }
         .none { color: #ccc; }
@@ -51,8 +51,8 @@
             <c:forEach items="${members}" var="m">
                 <tr>
                     <td>${m.id}</td>
-                    <td>${m.phone}</td>
-                    <td>${m.nickname}</td>
+                    <td><c:out value="${m.phone}"/></td>
+                    <td><c:out value="${m.nickname}"/></td>
                     <td>${m.points}</td>
                     <td>${m.role == 'admin' ? '管理员' : '会员'}</td>
                     <td>
@@ -60,11 +60,14 @@
                             ${m.status == 1 ? '正常' : '已禁用'}
                         </span>
                     </td>
-                    <td>${m.createTime}</td>
+                    <td><c:out value="${m.createTime}"/></td>
                     <td>
                         <c:if test="${m.role != 'admin'}">
-                            <a class="btn ${m.status == 1 ? 'btn-ban' : 'btn-ok'}"
-                               href="member_toggle.action?id=${m.id}">${m.status == 1 ? '禁用' : '启用'}</a>
+                            <form action="member_toggle.action" method="post" style="display:inline">
+                                <input type="hidden" name="_csrf" value="${sessionScope.csrfToken}">
+                                <input type="hidden" name="id" value="${m.id}">
+                                <button type="submit" class="btn ${m.status == 1 ? 'btn-ban' : 'btn-ok'}">${m.status == 1 ? '禁用' : '启用'}</button>
+                            </form>
                         </c:if>
                         <c:if test="${m.role == 'admin'}">
                             <span class="none">—</span>

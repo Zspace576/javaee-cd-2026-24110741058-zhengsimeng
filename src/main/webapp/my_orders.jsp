@@ -30,7 +30,7 @@
 <nav>
     <div class="logo">奶茶店点单系统</div>
     <div>
-        <span style="color:#b5651d">${sessionScope.member.nickname}（积分：${sessionScope.member.points}）</span>
+        <span style="color:#b5651d"><c:out value="${sessionScope.member.nickname}"/>（积分：${sessionScope.member.points}）</span>
         <a href="menu.action">菜单</a>
         <a href="my_points.action">我的积分</a>
         <a href="logout.action">退出</a>
@@ -48,7 +48,7 @@
             <c:forEach items="${orders}" var="o">
                 <tr>
                     <td>#${o.id}</td>
-                    <td>${o.createTime}</td>
+                    <td><c:out value="${o.createTime}"/></td>
                     <td>&yen;${o.total}</td>
                     <td>${o.deductPoints}分</td>
                     <td style="color:#d2691e">&yen;${o.payAmount}</td>

@@ -1,4 +1,6 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 <!DOCTYPE html>
 <html>
 <head>
@@ -22,9 +24,10 @@
 <body>
 <div class="box">
     <h2>欢迎光临奶茶店</h2>
-    <div class="msg">${msg}</div>
+    <div class="msg"><c:out value="${msg}"/></div>
     <form action="login.action" method="post">
-        <input type="text" name="phone" placeholder="手机号" value="${phone}" required>
+        <input type="hidden" name="_csrf" value="${sessionScope.csrfToken}">
+        <input type="text" name="phone" placeholder="手机号" value="${fn:escapeXml(phone)}" required>
         <input type="password" name="password" placeholder="密码" required>
         <button type="submit">登 录</button>
     </form>

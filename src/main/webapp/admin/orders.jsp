@@ -25,7 +25,7 @@
         .tag-MAKING { background: #fff6e5; color: #e67e22; }
         .tag-DONE { background: #eafaf1; color: #27ae60; }
         .btn { display: inline-block; padding: 5px 14px; border-radius: 4px; text-decoration: none;
-               font-size: 13px; color: #fff; }
+               font-size: 13px; color: #fff; border: none; cursor: pointer; font-family: inherit; }
         .btn-make { background: #e67e22; }
         .btn-done { background: #27ae60; }
         .none { color: #ccc; }
@@ -49,7 +49,7 @@
 
 <div class="wrap">
     <div class="panel">
-        <c:if test="${not empty msg}"><div class="msg">${msg}</div></c:if>
+        <c:if test="${not empty msg}"><div class="msg"><c:out value="${msg}"/></div></c:if>
         <h3>全部订单（共 ${orders.size()} 单）</h3>
         <c:if test="${empty orders}">
             <div class="empty">暂无订单</div>
@@ -63,8 +63,8 @@
                 <c:forEach items="${orders}" var="o">
                     <tr>
                         <td>#${o.id}</td>
-                        <td>${o.memberPhone}</td>
-                        <td>${o.createTime}</td>
+                        <td><c:out value="${o.memberPhone}"/></td>
+                        <td><c:out value="${o.createTime}"/></td>
                         <td>&yen;${o.total}</td>
                         <td>${o.deductPoints}分</td>
                         <td style="color:#d2691e">&yen;${o.payAmount}</td>
@@ -74,10 +74,18 @@
                         </span></td>
                         <td>
                             <c:if test="${o.status == 'PAID'}">
-                                <a class="btn btn-make" href="order_next.action?id=${o.id}">开始制作</a>
+                                <form action="order_next.action" method="post" style="display:inline">
+                                    <input type="hidden" name="_csrf" value="${sessionScope.csrfToken}">
+                                    <input type="hidden" name="id" value="${o.id}">
+                                    <button type="submit" class="btn btn-make">开始制作</button>
+                                </form>
                             </c:if>
                             <c:if test="${o.status == 'MAKING'}">
-                                <a class="btn btn-done" href="order_next.action?id=${o.id}">标记完成</a>
+                                <form action="order_next.action" method="post" style="display:inline">
+                                    <input type="hidden" name="_csrf" value="${sessionScope.csrfToken}">
+                                    <input type="hidden" name="id" value="${o.id}">
+                                    <button type="submit" class="btn btn-done">标记完成</button>
+                                </form>
                             </c:if>
                             <c:if test="${o.status == 'DONE'}">
                                 <span class="none">—</span>
