@@ -1,7 +1,7 @@
 package com.example.action;
 
-import com.example.dao.AdminLogDao;
 import com.example.entity.AdminLog;
+import com.example.service.AdminLogService;
 import com.opensymphony.xwork2.ActionSupport;
 
 import java.util.List;
@@ -14,10 +14,10 @@ public class LogAction extends ActionSupport {
     private String module;      // URL 参数：模块过滤
     private List<AdminLog> logs;
 
-    private final AdminLogDao adminLogDao = new AdminLogDao();
+    private final AdminLogService adminLogService = new AdminLogService();
 
     public String view() {
-        logs = adminLogDao.findByModule(module);
+        logs = adminLogService.list(module);
         return SUCCESS;
     }
 

@@ -1,23 +1,23 @@
 package com.example.action;
 
-import com.example.dao.AdminLogDao;
-import com.example.dao.CategoryDao;
-import com.example.dao.DrinkDao;
-import com.example.dao.GroupDealDao;
-import com.example.entity.AdminLog;
 import com.example.entity.Category;
 import com.example.entity.Drink;
 import com.example.entity.GroupDeal;
 import com.example.entity.Member;
+import com.example.service.CategoryService;
+import com.example.service.DrinkService;
+import com.example.service.GroupDealService;
+import com.example.util.ClientIpUtil;
 import com.opensymphony.xwork2.ActionContext;
 import com.opensymphony.xwork2.ActionSupport;
+import org.apache.struts2.ServletActionContext;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * 菜单模块：顾客端浏览 + 管理端维护
  * 顾客端 action 挂根命名空间；管理端 action 挂 /admin 命名空间（见 struts.xml）
+ * 上架状态、计价、增改与日志规则在 Service，本类只做参数绑定与结果页选择
  */
 public class MenuAction extends ActionSupport {
 
@@ -32,36 +32,15 @@ public class MenuAction extends ActionSupport {
     private List<Category> categories;
     private List<GroupDeal> groupDeals;
 
-    private final DrinkDao drinkDao = new DrinkDao();
-    private final CategoryDao categoryDao = new CategoryDao();
-    private final AdminLogDao adminLogDao = new AdminLogDao();
-    private final GroupDealDao groupDealDao = new GroupDealDao();
-
-    /** 统一写管理员操作日志 */
-    private void adminLog(String module, String action, String target, String detail) {
-        try {
-            Map<String, Object> session = ActionContext.getContext().getSession();
-            Member op = (Member) session.get("member");
-            if (op == null) return;
-            AdminLog l = new AdminLog();
-            l.setMemberId(op.getId());
-            l.setOperator(op.getNickname());
-            l.setModule(module);
-            l.setAction(action);
-            l.setTarget(target);
-            l.setDetail(detail);
-            l.setIp("127.0.0.1");
-            adminLogDao.insert(l);
-        } catch (Exception ignored) { }
-    }
+    private final DrinkService drinkService = new DrinkService();
+    private final CategoryService categoryService = new CategoryService();
+    private final GroupDealService groupDealService = new GroupDealService();
 
     /** 顾客端：菜单列表（可按分类筛选） */
     public String list() {
-        categories = categoryDao.findAll();
-        drinks = (categoryId == null || categoryId <= 0)
-                ? drinkDao.findOnSale()
-                : drinkDao.findOnSaleByCategory(categoryId);
-        groupDeals = groupDealDao.findAvailable();
+        categories = categoryService.list();
+        drinks = drinkService.listOnSale(categoryId);
+        groupDeals = groupDealService.listAvailable();
         return SUCCESS;
     }
 
@@ -73,68 +52,60 @@ public class MenuAction extends ActionSupport {
 
     /** 管理端：新增饮品 */
     public String add() {
-        if (drink.getName() == null || drink.getName().trim().isEmpty()
-                || drink.getPrice() <= 0) {
-            msg = "饮品名称和价格必须填写";
+        String error = drinkService.add(drink);
+        if (error != null) {
+            msg = error;
             adminFill();
             return ERROR;
         }
-        drink.setName(drink.getName().trim());
-        drinkDao.insert(drink);
         return SUCCESS;
     }
 
     /** 填充管理端列表数据 */
     private void adminFill() {
-        categories = categoryDao.findAll();
-        drinks = drinkDao.findAll();
+        categories = categoryService.list();
+        drinks = drinkService.listAll();
     }
 
     /** 管理端：进入编辑页（回显） */
     public String toEdit() {
-        Drink db = drinkDao.findById(id);
+        Drink db = drinkService.find(id);
         if (db == null) {
             return ERROR;
         }
-        // 回显到表单
         this.drink = db;
-        this.categories = categoryDao.findAll();
+        this.categories = categoryService.list();
         return SUCCESS;
     }
 
     /** 管理端：保存编辑 */
     public String update() {
-        Drink db = drinkDao.findById(drink.getId());
-        if (db == null) return ERROR;
-        drinkDao.update(drink);
-        adminLog("饮品", "编辑", drink.getName() + "(#" + drink.getId() + ")",
-                db.getPrice() + " -> " + drink.getPrice() + " / 状态 " + db.getStatus() + "->" + drink.getStatus());
+        String error = drinkService.update(drink, operator(), clientIp());
+        if (error != null) {
+            msg = error;
+            return ERROR;
+        }
         return SUCCESS;
     }
 
     /** 管理端：上/下架切换 */
     public String toggleStatus() {
-        Drink db = drinkDao.findById(id);
-        if (db != null) {
-            int ns = db.getStatus() == 1 ? 0 : 1;
-            drinkDao.updateStatus(id, ns);
-            adminLog("饮品", ns == 1 ? "上架" : "下架",
-                    db.getName() + "(#" + id + ")",
-                    ns == 1 ? "已上架" : "已下架");
-        }
+        drinkService.toggleStatus(id, operator(), clientIp());
         return SUCCESS;
     }
 
     /** 管理端：新增分类 */
     public String addCategory() {
-        if (categoryName == null || categoryName.trim().isEmpty()) return SUCCESS;
-        if (categoryDao.findByName(categoryName.trim()) != null) return SUCCESS;
-        Category c = new Category();
-        c.setName(categoryName.trim());
-        c.setSort(categoryDao.findAll().size() + 1);
-        categoryDao.insert(c);
-        adminLog("分类", "新增", categoryName.trim(), "新增分类");
+        categoryService.add(categoryName, operator(), clientIp());
         return SUCCESS;
+    }
+
+    private Member operator() {
+        return (Member) ActionContext.getContext().getSession().get("member");
+    }
+
+    private String clientIp() {
+        return ClientIpUtil.getClientIp(ServletActionContext.getRequest());
     }
 
     public Integer getCategoryId() { return categoryId; }

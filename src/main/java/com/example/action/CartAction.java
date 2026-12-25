@@ -1,8 +1,9 @@
 package com.example.action;
 
-import com.example.dao.DrinkDao;
 import com.example.entity.Drink;
+import com.example.entity.GroupDeal;
 import com.example.entity.OrderItem;
+import com.example.service.CartService;
 import com.opensymphony.xwork2.ActionContext;
 import com.opensymphony.xwork2.ActionSupport;
 
@@ -12,54 +13,48 @@ import java.util.Map;
 
 /**
  * 购物车（存 Session，项复用 OrderItem 实体）
+ * 支持两种入车来源：普通点单（按杯计价）与团购券（按券计价，dealId 非空）
+ * 业务规则在 CartService，本类只做参数绑定、Session 读写与结果页选择
  */
 public class CartAction extends ActionSupport {
 
     private Integer drinkId;    // 选规格页带入
     private Integer id;         // drink_detail?id=
+    private Integer dealId;     // 团购活动ID（从菜单团购专区进入时带入）
     private String cup;         // 规格：杯型 M / L
     private String sweet;       // 规格：甜度
     private String ice;         // 规格：冰量
-    private Integer quantity;   // 数量
+    private Integer quantity;   // 数量（普通点单=杯数；团购=券数）
     private Integer index;      // 移除购物车项用
 
     // 页面显示数据
     private Drink drink;
+    private GroupDeal deal;     // 团购详情（团购入口时非空）
     private List<OrderItem> cart;
     private String msg;
 
-    private final DrinkDao drinkDao = new DrinkDao();
+    private final CartService cartService = new CartService();
 
-    /** 选规格页（饮品详情） */
+    /** 选规格页（饮品详情）；带 dealId 时展示团购购买信息 */
     public String detail() {
-        drink = drinkDao.findById(id);
-        if (drink == null || drink.getStatus() == 0) {
-            msg = "饮品不存在或已下架";
+        CartService.DetailView view = cartService.loadDetail(id, dealId);
+        if (!view.isSuccess()) {
+            msg = view.getMessage();
             return ERROR;
         }
+        drink = view.getDrink();
+        deal = view.getDeal();
         return SUCCESS;
     }
 
     /** 加入购物车 */
     public String add() {
-        Drink d = drinkDao.findById(drinkId);
-        if (d == null || d.getStatus() == 0) {
-            msg = "饮品不存在或已下架";
+        CartService.CartResult result = cartService.addItem(
+                fetchCart(), drinkId, dealId, cup, sweet, ice, quantity);
+        if (!result.isSuccess()) {
+            msg = result.getMessage();
             return ERROR;
         }
-        int qty = (quantity == null || quantity < 1) ? 1 : quantity;
-        // 大杯加 3 元
-        double unit = "L".equals(cup) ? d.getPrice() + 3 : d.getPrice();
-
-        OrderItem item = new OrderItem();
-        item.setDrinkId(d.getId());
-        item.setSpec(String.format("%s杯 / %s / %s",
-                "L".equals(cup) ? "大" : "中", defaultOf(sweet, "正常糖"), defaultOf(ice, "正常冰")));
-        item.setQuantity(qty);
-        item.setSubtotal(unit * qty);
-        item.setDrinkName(d.getName());
-
-        fetchCart().add(item);
         return SUCCESS;
     }
 
@@ -71,16 +66,13 @@ public class CartAction extends ActionSupport {
 
     /** 移除购物车项（按索引） */
     public String remove() {
-        List<OrderItem> c = fetchCart();
-        if (index != null && index >= 0 && index < c.size()) {
-            c.remove(index.intValue());
-        }
+        cartService.removeAt(fetchCart(), index);
         return SUCCESS;
     }
 
     /** 清空购物车 */
     public String clear() {
-        fetchCart().clear();
+        cartService.clear(fetchCart());
         return SUCCESS;
     }
 
@@ -96,12 +88,11 @@ public class CartAction extends ActionSupport {
         return c;
     }
 
-    private String defaultOf(String value, String def) {
-        return (value == null || value.trim().isEmpty()) ? def : value;
-    }
-
     public Integer getDrinkId() { return drinkId; }
     public void setDrinkId(Integer drinkId) { this.drinkId = drinkId; }
+
+    public Integer getDealId() { return dealId; }
+    public void setDealId(Integer dealId) { this.dealId = dealId; }
 
     public Integer getId() { return id; }
     public void setId(Integer id) { this.id = id; }
@@ -122,6 +113,7 @@ public class CartAction extends ActionSupport {
     public void setIndex(Integer index) { this.index = index; }
 
     public Drink getDrink() { return drink; }
+    public GroupDeal getDeal() { return deal; }
     public List<OrderItem> getCart() { return cart; }
     public String getMsg() { return msg; }
 }

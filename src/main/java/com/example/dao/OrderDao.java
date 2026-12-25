@@ -14,120 +14,83 @@ import java.util.List;
 
 /**
  * 订单 DAO，对应表 t_order / t_order_item
- * 下单使用事务：扣库存 -> 订单 -> 明细 -> 积分，任一步失败整体回滚
+ * 只负责 SQL 与结果映射；下单的事务编排与业务判断在 {@code com.example.service.OrderService}
+ * 事务内的 SQL 方法统一接收外部 {@link Connection}，由 Service 控制提交/回滚
  */
 public class OrderDao {
 
-    /** 下单返回码：库存不足 */
-    public static final int FAIL_STOCK = -1;
-    /** 下单返回码：积分不足 */
-    public static final int FAIL_POINTS = -2;
-
-    /**
-     * 下单（事务方法）
-     * 流程：扣库存 -> 插订单 -> 插明细 -> 扣抵扣积分 -> 加消费积分 -> 写积分流水
-     *
-     * @return 成功返回订单ID；失败返回 FAIL_STOCK / FAIL_POINTS
-     */
-    public int placeOrder(Order order, List<OrderItem> items) {
-        Connection conn = null;
-        try {
-            conn = DBUtil.getConnection();
-            conn.setAutoCommit(false);
-
-            // 1. 扣库存（stock >= quantity 才扣，不足即回滚）
-            String deductSql = "UPDATE t_drink SET stock = stock - ? WHERE id = ? AND stock >= ?";
-            try (PreparedStatement ps = conn.prepareStatement(deductSql)) {
-                for (OrderItem item : items) {
-                    ps.setInt(1, item.getQuantity());
-                    ps.setInt(2, item.getDrinkId());
-                    ps.setInt(3, item.getQuantity());
-                    if (ps.executeUpdate() == 0) {
-                        conn.rollback();
-                        return FAIL_STOCK;
-                    }
-                }
-            }
-
-            // 2. 插入订单主表
-            int orderId;
-            String orderSql = "INSERT INTO t_order(member_id, total, deduct_points, pay_amount, earn_points, status) "
-                    + "VALUES(?, ?, ?, ?, ?, 'PAID')";
-            try (PreparedStatement ps = conn.prepareStatement(orderSql, Statement.RETURN_GENERATED_KEYS)) {
-                ps.setInt(1, order.getMemberId());
-                ps.setDouble(2, order.getTotal());
-                ps.setInt(3, order.getDeductPoints());
-                ps.setDouble(4, order.getPayAmount());
-                ps.setInt(5, order.getEarnPoints());
-                ps.executeUpdate();
-                ResultSet rs = ps.getGeneratedKeys();
-                rs.next();
-                orderId = rs.getInt(1);
-            }
-
-            // 3. 插入订单明细
-            String itemSql = "INSERT INTO t_order_item(order_id, drink_id, spec, quantity, subtotal) VALUES(?, ?, ?, ?, ?)";
-            try (PreparedStatement ps = conn.prepareStatement(itemSql)) {
-                for (OrderItem item : items) {
-                    ps.setInt(1, orderId);
-                    ps.setInt(2, item.getDrinkId());
-                    ps.setString(3, item.getSpec());
-                    ps.setInt(4, item.getQuantity());
-                    ps.setDouble(5, item.getSubtotal());
-                    ps.addBatch();
-                }
-                ps.executeBatch();
-            }
-
-            // 查询当前积分余额
-            int balance = queryPoints(conn, order.getMemberId());
-
-            // 4. 扣抵扣积分
-            if (order.getDeductPoints() > 0) {
-                String useSql = "UPDATE t_member SET points = points - ? WHERE id = ? AND points >= ?";
-                try (PreparedStatement ps = conn.prepareStatement(useSql)) {
-                    ps.setInt(1, order.getDeductPoints());
-                    ps.setInt(2, order.getMemberId());
-                    ps.setInt(3, order.getDeductPoints());
-                    if (ps.executeUpdate() == 0) {
-                        conn.rollback();
-                        return FAIL_POINTS;
-                    }
-                }
-                balance -= order.getDeductPoints();
-                insertPointsLog(conn, order.getMemberId(), orderId,
-                        -order.getDeductPoints(), balance, "订单 #" + orderId + " 积分抵扣");
-            }
-
-            // 5. 消费获得积分（实付 1 元 = 1 分）
-            if (order.getEarnPoints() > 0) {
-                String earnSql = "UPDATE t_member SET points = points + ? WHERE id = ?";
-                try (PreparedStatement ps = conn.prepareStatement(earnSql)) {
-                    ps.setInt(1, order.getEarnPoints());
-                    ps.setInt(2, order.getMemberId());
-                    ps.executeUpdate();
-                }
-                balance += order.getEarnPoints();
-                insertPointsLog(conn, order.getMemberId(), orderId,
-                        order.getEarnPoints(), balance, "订单 #" + orderId + " 消费获得");
-            }
-
-            conn.commit();
-            return orderId;
-        } catch (Exception e) {
-            if (conn != null) {
-                try { conn.rollback(); } catch (SQLException ignored) { }
-            }
-            throw new RuntimeException("下单失败", e);
-        } finally {
-            if (conn != null) {
-                try { conn.setAutoCommit(true); conn.close(); } catch (SQLException ignored) { }
-            }
+    /** 查询一张团购券包含的杯数（团购原价杯数），用于把杯数换算成券数 */
+    public int findDealCups(Connection conn, int dealId) throws SQLException {
+        String sql = "SELECT original_qty FROM t_group_deal WHERE id = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, dealId);
+            ResultSet rs = ps.executeQuery();
+            return rs.next() ? rs.getInt(1) : 0;
         }
     }
 
-    /** 查询会员当前积分 */
-    private int queryPoints(Connection conn, int memberId) throws SQLException {
+    /** 扣减团购券库存：status=1 且 stock>=券数 才扣，返回受影响行数 */
+    public int deductDealStock(Connection conn, int dealId, int coupons) throws SQLException {
+        String sql = "UPDATE t_group_deal SET stock = stock - ? WHERE id = ? AND status = 1 AND stock >= ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, coupons);
+            ps.setInt(2, dealId);
+            ps.setInt(3, coupons);
+            return ps.executeUpdate();
+        }
+    }
+
+    /** 扣减饮品库存：stock>=杯数 才扣，返回受影响行数 */
+    public int deductDrinkStock(Connection conn, int drinkId, int cups) throws SQLException {
+        String sql = "UPDATE t_drink SET stock = stock - ? WHERE id = ? AND stock >= ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, cups);
+            ps.setInt(2, drinkId);
+            ps.setInt(3, cups);
+            return ps.executeUpdate();
+        }
+    }
+
+    /** 插入订单主表，返回自增订单 ID */
+    public int insertOrder(Connection conn, Order order) throws SQLException {
+        String sql = "INSERT INTO t_order(member_id, total, deduct_points, pay_amount, earn_points, status) "
+                + "VALUES(?, ?, ?, ?, ?, 'PAID')";
+        try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setInt(1, order.getMemberId());
+            ps.setDouble(2, order.getTotal());
+            ps.setInt(3, order.getDeductPoints());
+            ps.setDouble(4, order.getPayAmount());
+            ps.setInt(5, order.getEarnPoints());
+            ps.executeUpdate();
+            ResultSet rs = ps.getGeneratedKeys();
+            return rs.next() ? rs.getInt(1) : -1;
+        }
+    }
+
+    /** 批量插入订单明细（deal_id 标记该项来自团购） */
+    public void insertItems(Connection conn, int orderId, List<OrderItem> items) throws SQLException {
+        String sql = "INSERT INTO t_order_item(order_id, drink_id, spec, quantity, subtotal, deal_id) "
+                + "VALUES(?, ?, ?, ?, ?, ?)";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            for (OrderItem item : items) {
+                ps.setInt(1, orderId);
+                ps.setInt(2, item.getDrinkId());
+                ps.setString(3, item.getSpec());
+                ps.setInt(4, item.getQuantity());
+                ps.setDouble(5, item.getSubtotal());
+                if (item.getDealId() == null) {
+                    ps.setNull(6, java.sql.Types.INTEGER);
+                } else {
+                    ps.setInt(6, item.getDealId());
+                }
+                ps.addBatch();
+            }
+            ps.executeBatch();
+        }
+    }
+
+    /** 查询会员当前积分余额 */
+    public int findPoints(Connection conn, int memberId) throws SQLException {
         String sql = "SELECT points FROM t_member WHERE id = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, memberId);
@@ -136,13 +99,34 @@ public class OrderDao {
         }
     }
 
-    /** 写积分流水 */
-    private void insertPointsLog(Connection conn, int memberId, int orderId,
-                                 int change, int balance, String remark) throws SQLException {
+    /** 扣减抵扣积分：points>=抵扣数 才扣，返回受影响行数 */
+    public int deductPoints(Connection conn, int memberId, int points) throws SQLException {
+        String sql = "UPDATE t_member SET points = points - ? WHERE id = ? AND points >= ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, points);
+            ps.setInt(2, memberId);
+            ps.setInt(3, points);
+            return ps.executeUpdate();
+        }
+    }
+
+    /** 增加消费获得积分 */
+    public void addPoints(Connection conn, int memberId, int points) throws SQLException {
+        String sql = "UPDATE t_member SET points = points + ? WHERE id = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, points);
+            ps.setInt(2, memberId);
+            ps.executeUpdate();
+        }
+    }
+
+    /** 写一条积分流水（orderId 为空表示与订单无关） */
+    public void insertPointsLog(Connection conn, int memberId, Integer orderId,
+                                int change, int balance, String remark) throws SQLException {
         String sql = "INSERT INTO t_points_log(member_id, order_id, `change`, balance, remark) VALUES(?, ?, ?, ?, ?)";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, memberId);
-            if (orderId > 0) {
+            if (orderId != null && orderId > 0) {
                 ps.setInt(2, orderId);
             } else {
                 ps.setNull(2, java.sql.Types.INTEGER);
@@ -229,6 +213,10 @@ public class OrderDao {
                 item.setSpec(rs.getString("spec"));
                 item.setQuantity(rs.getInt("quantity"));
                 item.setSubtotal(rs.getDouble("subtotal"));
+                int dealId = rs.getInt("deal_id");
+                if (!rs.wasNull()) {
+                    item.setDealId(dealId);
+                }
                 item.setDrinkName(rs.getString("drink_name"));
                 list.add(item);
             }

@@ -1,19 +1,22 @@
 package com.example.action;
 
-import com.example.dao.AdminLogDao;
-import com.example.dao.DrinkDao;
-import com.example.dao.MemberDao;
-import com.example.dao.OrderDao;
-import com.example.entity.AdminLog;
 import com.example.entity.Drink;
 import com.example.entity.Member;
 import com.example.entity.Order;
+import com.example.service.DrinkService;
+import com.example.service.MemberService;
+import com.example.service.OrderService;
+import com.example.util.ClientIpUtil;
 import com.opensymphony.xwork2.ActionContext;
 import com.opensymphony.xwork2.ActionSupport;
+import org.apache.struts2.ServletActionContext;
 
 import java.util.List;
-import java.util.Map;
 
+/**
+ * 管理端：订单处理、库存管理、会员管理
+ * 规则在对应 Service，本类只做参数绑定、调用与结果页选择
+ */
 public class AdminAction extends ActionSupport {
 
     private Integer id;
@@ -23,73 +26,47 @@ public class AdminAction extends ActionSupport {
     private List<Drink> drinks;
     private List<Member> members;
 
-    private final OrderDao orderDao = new OrderDao();
-    private final DrinkDao drinkDao = new DrinkDao();
-    private final MemberDao memberDao = new MemberDao();
-    private final AdminLogDao adminLogDao = new AdminLogDao();
+    private final OrderService orderService = new OrderService();
+    private final DrinkService drinkService = new DrinkService();
+    private final MemberService memberService = new MemberService();
 
-    public String orders() { orders = orderDao.findAll(); return SUCCESS; }
+    public String orders() {
+        orders = orderService.listAll();
+        return SUCCESS;
+    }
 
     public String orderNext() {
-        Order o = orderDao.findById(id);
-        if (o == null) {
-            msg = "订单不存在";
-            return SUCCESS;
-        }
-        String before = o.getStatus();
-        String after = "PAID".equals(before) ? "MAKING" : "MAKING".equals(before) ? "DONE" : before;
-        if (after.equals(before)) {
-            msg = "订单已完成，不能再次流转";
-            return SUCCESS;
-        }
-        // 带“当前状态”条件更新：并发下只有第一个操作生效，避免状态跳变
-        int rows = orderDao.updateStatus(id, before, after);
-        if (rows == 1) {
-            log("订单", "状态流转", "#" + id, before + "->" + after);
-        } else {
-            msg = "订单状态已被其他管理员修改，请刷新后重试";
-        }
+        OrderService.StatusResult result = orderService.advanceStatus(id, operator(), clientIp());
+        msg = result.getMessage();
         return SUCCESS;
     }
 
-    public String stock() { drinks = drinkDao.findAll(); return SUCCESS; }
+    public String stock() {
+        drinks = drinkService.listAll();
+        return SUCCESS;
+    }
 
     public String stockUpdate() {
-        Drink d = drinkDao.findById(id);
-        if (d != null && stock != null && stock >= 0) {
-            int before = d.getStock();
-            drinkDao.updateStock(id, stock);
-            log("库存", "补货", d.getName() + "(#" + id + ")", before + "->" + stock);
-        }
+        drinkService.updateStock(id, stock, operator(), clientIp());
         return SUCCESS;
     }
 
-    public String members() { members = memberDao.findAll(); return SUCCESS; }
+    public String members() {
+        members = memberService.listAll();
+        return SUCCESS;
+    }
 
     public String memberToggle() {
-        Member m = memberDao.findById(id);
-        if (m != null && !"admin".equals(m.getRole())) {
-            int ns = m.getStatus() == 1 ? 0 : 1;
-            memberDao.updateStatus(id, ns);
-            log("会员", ns == 0 ? "禁用" : "启用", m.getNickname() + "(#" + id + ")", ns == 0 ? "已禁用" : "已启用");
-        }
+        memberService.toggleStatus(id, operator(), clientIp());
         return SUCCESS;
     }
 
-    private void log(String module, String action, String target, String detail) {
-        try {
-            Member op = (Member) ActionContext.getContext().getSession().get("member");
-            if (op == null) return;
-            AdminLog l = new AdminLog();
-            l.setMemberId(op.getId());
-            l.setOperator(op.getNickname());
-            l.setModule(module);
-            l.setAction(action);
-            l.setTarget(target);
-            l.setDetail(detail);
-            l.setIp("127.0.0.1");
-            adminLogDao.insert(l);
-        } catch (Exception ignored) { }
+    private Member operator() {
+        return (Member) ActionContext.getContext().getSession().get("member");
+    }
+
+    private String clientIp() {
+        return ClientIpUtil.getClientIp(ServletActionContext.getRequest());
     }
 
     public Integer getId() { return id; }

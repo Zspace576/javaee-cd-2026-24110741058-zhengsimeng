@@ -3,8 +3,6 @@ package com.example.dao;
 import com.example.entity.Member;
 import com.example.util.DBUtil;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -118,6 +116,24 @@ public class MemberDao {
         }
     }
 
+    /** 更新密码哈希（注册写入、旧 MD5 登录后平滑升级） */
+    public void updatePassword(int id, String passwordHash) {
+        String sql = "UPDATE t_member SET password = ? WHERE id = ?";
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = DBUtil.getConnection();
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, passwordHash);
+            ps.setInt(2, id);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new RuntimeException("更新密码失败", e);
+        } finally {
+            DBUtil.close(conn, ps);
+        }
+    }
+
     /** 更新会员禁用状态（管理端用）：1 正常 / 0 禁用 */
     public void updateStatus(int id, int status) {
         String sql = "UPDATE t_member SET status = ? WHERE id = ?";
@@ -148,20 +164,5 @@ public class MemberDao {
         m.setStatus(rs.getInt("status"));
         m.setCreateTime(String.valueOf(rs.getTimestamp("create_time")));
         return m;
-    }
-
-    /** MD5 摘要（密码存储用） */
-    public static String md5(String text) {
-        try {
-            byte[] digest = MessageDigest.getInstance("MD5")
-                    .digest(text.getBytes(StandardCharsets.UTF_8));
-            StringBuilder sb = new StringBuilder();
-            for (byte b : digest) {
-                sb.append(String.format("%02x", b));
-            }
-            return sb.toString();
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
     }
 }

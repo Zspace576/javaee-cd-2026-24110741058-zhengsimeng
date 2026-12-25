@@ -1,16 +1,15 @@
 package com.example.action;
 
-import com.example.dao.AdminLogDao;
-import com.example.dao.MemberDao;
-import com.example.entity.AdminLog;
 import com.example.entity.Member;
+import com.example.service.MemberService;
+import com.example.util.ClientIpUtil;
 import com.opensymphony.xwork2.ActionContext;
 import com.opensymphony.xwork2.ActionSupport;
-
-import java.util.Map;
+import org.apache.struts2.ServletActionContext;
 
 /**
  * 登录 / 注册 / 退出
+ * 只负责参数绑定、调用 Service 与选择结果页
  */
 public class LoginAction extends ActionSupport {
 
@@ -19,71 +18,36 @@ public class LoginAction extends ActionSupport {
     private String nickname;
     private String msg;
 
-    private final MemberDao memberDao = new MemberDao();
-    private final AdminLogDao adminLogDao = new AdminLogDao();
+    private final MemberService memberService = new MemberService();
 
     /** 登录 */
     public String login() {
-        if (phone == null || phone.trim().isEmpty()
-                || password == null || password.isEmpty()) {
-            msg = "请输入手机号和密码";
-            return ERROR;
-        }
-        Member db = memberDao.findByPhone(phone.trim());
-        if (db == null || !db.getPassword().equals(MemberDao.md5(password))) {
-            msg = "手机号或密码错误";
-            return ERROR;
-        }
-        if (db.getStatus() == 0) {
-            msg = "该账号已被禁用";
+        MemberService.LoginResult result = memberService.login(phone, password, clientIp());
+        if (!result.isSuccess()) {
+            msg = result.getMessage();
             return ERROR;
         }
         // 登录成功：会员信息放入 Session
-        Map<String, Object> session = ActionContext.getContext().getSession();
-        session.put("member", db);
-        // 管理员登录写日志
-        if ("admin".equals(db.getRole())) {
-            AdminLog l = new AdminLog();
-            l.setMemberId(db.getId());
-            l.setOperator(db.getNickname());
-            l.setModule("登录");
-            l.setAction("管理员登录");
-            l.setTarget(db.getNickname() + "(" + db.getPhone() + ")");
-            l.setIp("127.0.0.1");
-            try { adminLogDao.insert(l); } catch (Exception ignored) { }
-        }
+        ActionContext.getContext().getSession().put("member", result.getMember());
         // 管理员进管理端首页，会员回首页
-        return "admin".equals(db.getRole()) ? "adminIndex" : SUCCESS;
+        return result.isAdmin() ? "adminIndex" : SUCCESS;
     }
 
     /** 注册 */
     public String register() {
-        if (phone == null || !phone.matches("^1\\d{10}$")) {
-            msg = "请输入正确的 11 位手机号";
-            return INPUT;
-        }
-        if (password == null || password.length() < 6) {
-            msg = "密码至少 6 位";
-            return INPUT;
-        }
-        if (memberDao.findByPhone(phone.trim()) != null) {
-            msg = "该手机号已注册";
-            return INPUT;
-        }
-        Member m = new Member();
-        m.setPhone(phone.trim());
-        m.setPassword(MemberDao.md5(password));
-        m.setNickname((nickname == null || nickname.trim().isEmpty())
-                ? "用户" + phone.substring(7) : nickname.trim());
-        memberDao.insert(m);
-        msg = "注册成功，请登录";
-        return "toLogin";
+        MemberService.RegisterResult result = memberService.register(phone, password, nickname);
+        msg = result.getMessage();
+        return result.isSuccess() ? "toLogin" : INPUT;
     }
 
     /** 退出登录 */
     public String logout() {
         ActionContext.getContext().getSession().clear();
         return SUCCESS;
+    }
+
+    private String clientIp() {
+        return ClientIpUtil.getClientIp(ServletActionContext.getRequest());
     }
 
     public String getPhone() { return phone; }

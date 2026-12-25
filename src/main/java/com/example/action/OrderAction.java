@@ -1,12 +1,11 @@
 package com.example.action;
 
-import com.example.dao.MemberDao;
-import com.example.dao.OrderDao;
-import com.example.dao.PointsLogDao;
 import com.example.entity.Member;
 import com.example.entity.Order;
 import com.example.entity.OrderItem;
 import com.example.entity.PointsLog;
+import com.example.service.MemberService;
+import com.example.service.OrderService;
 import com.opensymphony.xwork2.ActionContext;
 import com.opensymphony.xwork2.ActionSupport;
 
@@ -15,6 +14,7 @@ import java.util.Map;
 
 /**
  * 订单模块：确认订单 -> 提交（事务） -> 我的订单
+ * 积分换算、下单编排、状态规则均在 OrderService，本类只做参数绑定与结果页选择
  */
 public class OrderAction extends ActionSupport {
 
@@ -30,111 +30,76 @@ public class OrderAction extends ActionSupport {
     private List<PointsLog> logs;   // 积分流水
     private String msg;
 
-    private final OrderDao orderDao = new OrderDao();
-    private final MemberDao memberDao = new MemberDao();
-    private final PointsLogDao pointsLogDao = new PointsLogDao();
+    private final OrderService orderService = new OrderService();
+    private final MemberService memberService = new MemberService();
 
     /** 确认订单页 */
     public String confirm() {
-        Map<String, Object> session = ActionContext.getContext().getSession();
-        cart = (List<OrderItem>) session.get("cart");
+        cart = currentCart();
         if (cart == null || cart.isEmpty()) {
             msg = "购物车为空";
             return ERROR;
         }
-        for (OrderItem item : cart) {
-            total += item.getSubtotal();
-        }
+        total = orderService.total(cart);
         return SUCCESS;
     }
 
     /** 提交订单（核心事务） */
-    @SuppressWarnings("unchecked")
     public String submit() {
-        Map<String, Object> session = ActionContext.getContext().getSession();
-        cart = (List<OrderItem>) session.get("cart");
+        cart = currentCart();
         if (cart == null || cart.isEmpty()) {
             msg = "购物车为空";
             return ERROR;
         }
-
-        Member member = (Member) session.get("member");
-        // 重新查库取最新积分（Session 里的可能是旧值）
-        member = memberDao.findById(member.getId());
-
-        double total = 0;
-        for (OrderItem item : cart) {
-            total += item.getSubtotal();
-        }
-
-        // 积分抵扣校验：不能超过余额，抵扣价值不能超过订单总额（100 分 = 1 元）
-        int deduct = (usePoints == null || usePoints < 0) ? 0 : usePoints;
-        if (deduct > member.getPoints()) {
-            deduct = member.getPoints();
-        }
-        int maxDeduct = (int) (total * 100);
-        if (deduct > maxDeduct) {
-            deduct = maxDeduct;
-        }
-        double payAmount = total - deduct / 100.0;
-        int earnPoints = (int) payAmount;   // 实付 1 元 = 1 积分
-
-        // 组装订单
-        Order order = new Order();
-        order.setMemberId(member.getId());
-        order.setTotal(total);
-        order.setDeductPoints(deduct);
-        order.setPayAmount(payAmount);
-        order.setEarnPoints(earnPoints);
-
-        int result = orderDao.placeOrder(order, cart);
-        if (result == OrderDao.FAIL_STOCK) {
-            msg = "库存不足，下单失败，请调整购物车后重试";
+        Member member = currentMember();
+        OrderService.CheckoutResult result = orderService.checkout(member.getId(), cart, usePoints);
+        if (!result.isSuccess()) {
+            msg = result.getMessage();
             return ERROR;
         }
-        if (result == OrderDao.FAIL_POINTS) {
-            msg = "积分不足，下单失败";
-            return ERROR;
-        }
-
         // 下单成功：清空购物车，刷新 Session 中的会员积分
         cart.clear();
-        Member latest = memberDao.findById(member.getId());
-        session.put("member", latest);
-        this.order = orderDao.findById(result);
-        this.items = orderDao.findItems(result);
+        ActionContext.getContext().getSession().put("member", result.getMember());
+        this.order = result.getOrder();
+        this.items = result.getItems();
         return SUCCESS;
     }
 
     /** 我的订单 */
     public String myOrders() {
-        Map<String, Object> session = ActionContext.getContext().getSession();
-        Member member = (Member) session.get("member");
-        orders = orderDao.findByMember(member.getId());
+        orders = orderService.listByMember(currentMember().getId());
         return SUCCESS;
     }
 
     /** 订单详情（只能查看自己的订单，防止改 orderId 越权） */
     public String detail() {
-        Map<String, Object> session = ActionContext.getContext().getSession();
-        Member member = (Member) session.get("member");
-        order = orderId == null ? null : orderDao.findById(orderId);
-        if (order == null || member == null || order.getMemberId() != member.getId()) {
-            msg = "订单不存在或无权查看";
+        Member member = currentMember();
+        OrderService.OrderDetail view = orderService.loadOwnedDetail(orderId, member.getId());
+        if (!view.isFound()) {
+            msg = view.getMessage();
             return ERROR;
         }
-        items = orderDao.findItems(orderId);
+        order = view.getOrder();
+        items = view.getItems();
         return SUCCESS;
     }
 
     /** 我的积分（流水） */
     public String myPoints() {
-        Map<String, Object> session = ActionContext.getContext().getSession();
-        Member member = (Member) session.get("member");
-        member = memberDao.findById(member.getId());
-        session.put("member", member);   // 同步最新积分
-        logs = pointsLogDao.findByMember(member.getId());
+        Member member = memberService.refresh(currentMember().getId());
+        ActionContext.getContext().getSession().put("member", member);   // 同步最新积分
+        logs = orderService.pointsLogs(member.getId());
         return SUCCESS;
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<OrderItem> currentCart() {
+        Map<String, Object> session = ActionContext.getContext().getSession();
+        return (List<OrderItem>) session.get("cart");
+    }
+
+    private Member currentMember() {
+        return (Member) ActionContext.getContext().getSession().get("member");
     }
 
     public Integer getUsePoints() { return usePoints; }

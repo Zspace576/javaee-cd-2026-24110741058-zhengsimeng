@@ -6,7 +6,7 @@ package com.example.entity;
 public class Member {
     private Integer id;
     private String phone;       // 手机号（登录账号）
-    private String password;    // 密码（MD5）
+    private String password;    // 密码（PBKDF2-SHA256 加盐哈希；旧数据可能仍是 MD5）
     private String nickname;    // 昵称
     private Integer points;     // 积分余额
     private String role;        // member 会员 / admin 管理员

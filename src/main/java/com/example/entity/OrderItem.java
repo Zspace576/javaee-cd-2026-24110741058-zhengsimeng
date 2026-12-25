@@ -8,8 +8,9 @@ public class OrderItem {
     private Integer orderId;    // 所属订单
     private Integer drinkId;    // 饮品
     private String spec;        // 规格（杯型/甜度/冰量）
-    private Integer quantity;   // 数量
+    private Integer quantity;   // 数量（杯数；团购项为团购杯数合计）
     private double subtotal;    // 小计金额
+    private Integer dealId;     // 团购活动ID，为空表示普通点单
 
     /** 页面显示用（联合查询填充，不对应表字段） */
     private String drinkName;   // 饮品名称
@@ -31,6 +32,9 @@ public class OrderItem {
 
     public double getSubtotal() { return subtotal; }
     public void setSubtotal(double subtotal) { this.subtotal = subtotal; }
+
+    public Integer getDealId() { return dealId; }
+    public void setDealId(Integer dealId) { this.dealId = dealId; }
 
     public String getDrinkName() { return drinkName; }
     public void setDrinkName(String drinkName) { this.drinkName = drinkName; }
